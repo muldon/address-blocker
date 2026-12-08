@@ -173,6 +173,18 @@ public class BlockVpnService extends VpnService {
 
     // ---------------------------------------------------------------- interface VPN
 
+    /**
+     * Apps que ficam fora da VPN. O Android Auto recusa conectar quando detecta uma VPN
+     * ("Erro de comunicação 21"), então ele e o próprio app são excluídos.
+     */
+    private List<String> excludedApps() {
+        return Arrays.asList(
+                getPackageName(),
+                "com.google.android.projection.gearhead",          // Android Auto
+                "com.google.android.apps.automotive.templates.host" // apps de navegação no Auto
+        );
+    }
+
     private void establish() {
         if (!running) return;
         try {
@@ -194,9 +206,13 @@ public class BlockVpnService extends VpnService {
                     }
                 } catch (IOException ignored) { }
             }
-            try {
-                b.addDisallowedApplication(getPackageName());
-            } catch (PackageManager.NameNotFoundException ignored) { }
+            for (String pkg : excludedApps()) {
+                try {
+                    b.addDisallowedApplication(pkg);
+                } catch (PackageManager.NameNotFoundException ignored) {
+                    // app não instalado
+                }
+            }
             b.setBlocking(true);
             b.setMetered(false);
             b.setConfigureIntent(Notifs.openApp(this));

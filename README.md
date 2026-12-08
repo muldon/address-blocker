@@ -14,6 +14,7 @@ não tem botão de cancelar: ele só termina quando o tempo acaba.
 - O tempo é contado pelo relógio interno do sistema, então mudar a data e a hora não encerra o bloqueio.
   Se o celular ficar desligado, esse tempo **não** é descontado.
 - Durante o bloqueio dá para **acrescentar** sites e tempo, mas não remover.
+- O Android Auto fica fora da VPN, porque ele não abre quando detecta uma VPN ativa.
 - O bloqueio volta sozinho ao reiniciar o celular. A cada ~15 min o app confere se ele continua rodando.
 
 ## Compilar e instalar no Galaxy S25
