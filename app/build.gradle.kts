@@ -14,11 +14,24 @@ android {
         versionName = "1.1"
     }
 
+    // Chave fixa: assim cada APK novo instala por cima do anterior.
+    // (App de uso pessoal; a senha fica no repositório de propósito.)
+    signingConfigs {
+        create("fixa") {
+            storeFile = file("bloqueio.keystore")
+            storePassword = "bloqueio123"
+            keyAlias = "bloqueio"
+            keyPassword = "bloqueio123"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("fixa")
+        }
         release {
             isMinifyEnabled = false
-            // Assinado com a chave de debug para instalar direto no próprio celular.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fixa")
         }
     }
 
