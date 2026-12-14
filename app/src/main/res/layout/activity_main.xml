@@ -123,10 +123,22 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/tvCar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" />
+
+        <Button
+            android:id="@+id/btnCar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Escolher o carro (Android Auto)" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:alpha="0.7"
-            android:text="Depois de iniciado, o bloqueio só termina quando o tempo acabar. Dá para acrescentar sites e tempo, mas não remover. Se o celular for desligado, o tempo desligado não é descontado. Após iniciar, feche e reabra o navegador." />
+            android:text="Depois de iniciado, o bloqueio só termina quando o tempo acabar. Dá para acrescentar sites e tempo, mas não remover. Se o celular for desligado, o tempo desligado não é descontado. Após iniciar, feche e reabra o navegador. Enquanto o celular estiver conectado ao carro, o bloqueio fica pausado para o Android Auto funcionar." />
     </LinearLayout>
 </ScrollView>

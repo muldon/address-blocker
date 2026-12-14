@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.muldon.bloqueiosite"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // Chave fixa: assim cada APK novo instala por cima do anterior.

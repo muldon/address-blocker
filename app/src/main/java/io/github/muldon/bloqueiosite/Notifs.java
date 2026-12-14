@@ -55,9 +55,12 @@ final class Notifs {
     static Notification ongoing(Context c, BlockState st) {
         ensureChannels(c);
         String sites = String.join(", ", st.domains);
+        String title = BlockVpnService.paused
+                ? "Bloqueio pausado (carro conectado) • restam " + duration(st.remainingMs, false)
+                : "Bloqueio ativo • restam " + duration(st.remainingMs, false);
         Notification.Builder b = new Notification.Builder(c, CH_ONGOING)
                 .setSmallIcon(R.drawable.ic_stat_block)
-                .setContentTitle("Bloqueio ativo • restam " + duration(st.remainingMs, false))
+                .setContentTitle(title)
                 .setContentText(sites)
                 .setStyle(new Notification.BigTextStyle().bigText(
                         sites + "\nTermina por volta de " + endTime(st.remainingMs)))

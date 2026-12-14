@@ -51,6 +51,8 @@ public class BlockVpnService extends VpnService {
     private static final long TICK_MS = 20_000;
 
     static volatile boolean running;
+    /** true enquanto o carro está conectado: a VPN sai do ar para o Android Auto funcionar. */
+    static volatile boolean paused;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService control = Executors.newSingleThreadExecutor();
@@ -67,6 +69,7 @@ public class BlockVpnService extends VpnService {
 
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
+    private CarDetector car;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -91,6 +94,8 @@ public class BlockVpnService extends VpnService {
             Network n = cm.getActiveNetwork();
             onLinkProps(n == null ? null : cm.getLinkProperties(n), false);
             registerNetworkCallback();
+            car = new CarDetector(this, this::onCarChanged);
+            car.start();
             control.execute(this::establish);
             main.removeCallbacks(ticker);
             main.postDelayed(ticker, TICK_MS);
@@ -117,6 +122,19 @@ public class BlockVpnService extends VpnService {
         try {
             getSystemService(NotificationManager.class).notify(Notifs.ID_ONGOING, Notifs.ongoing(this, st));
         } catch (SecurityException ignored) { }
+    }
+
+    // ---------------------------------------------------------------- carro / Android Auto
+
+    private void onCarChanged(boolean connected) {
+        if (!running) return;
+        paused = connected;
+        if (connected) {
+            control.execute(this::stopIo);   // derruba a VPN: o Android Auto não abre com VPN ativa
+        } else {
+            control.execute(this::establish); // carro desconectado: volta a bloquear
+        }
+        refresh();
     }
 
     // ---------------------------------------------------------------- rede / DNS da rede atual
@@ -186,7 +204,7 @@ public class BlockVpnService extends VpnService {
     }
 
     private void establish() {
-        if (!running) return;
+        if (!running || paused) return;
         try {
             Builder b = new Builder();
             b.setSession(getString(R.string.app_name));
@@ -344,6 +362,11 @@ public class BlockVpnService extends VpnService {
 
     private void teardown() {
         running = false;
+        paused = false;
+        if (car != null) {
+            car.stop();
+            car = null;
+        }
         main.removeCallbacks(ticker);
         if (netCb != null && cm != null) {
             try { cm.unregisterNetworkCallback(netCb); } catch (RuntimeException ignored) { }

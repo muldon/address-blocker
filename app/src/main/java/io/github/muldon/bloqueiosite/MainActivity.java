@@ -3,6 +3,9 @@ package io.github.muldon.bloqueiosite;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,6 +26,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -32,7 +36,8 @@ public class MainActivity extends Activity {
 
     private EditText etDomains, etDays, etHours, etMinutes;
     private TextView tvStatus, tvSites, tvWarn, tvFormTitle;
-    private Button btnStart, btnBattery;
+    private Button btnStart, btnBattery, btnCar;
+    private TextView tvCar;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private List<String> pendingDomains = Collections.emptyList();
@@ -60,12 +65,21 @@ public class MainActivity extends Activity {
         tvFormTitle = findViewById(R.id.tvFormTitle);
         btnStart = findViewById(R.id.btnStart);
         btnBattery = findViewById(R.id.btnBattery);
+        btnCar = findViewById(R.id.btnCar);
+        tvCar = findViewById(R.id.tvCar);
 
         Notifs.ensureChannels(this);
+        List<String> perms = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            perms.add(Manifest.permission.POST_NOTIFICATIONS);
         }
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            perms.add(Manifest.permission.BLUETOOTH_CONNECT); // para detectar o carro (Android Auto)
+        }
+        if (!perms.isEmpty()) requestPermissions(perms.toArray(new String[0]), REQ_NOTIF);
+        btnCar.setOnClickListener(v -> chooseCar());
         btnStart.setOnClickListener(v -> onStartClicked());
         btnBattery.setOnClickListener(v -> requestBatteryExemption());
     }
@@ -193,6 +207,7 @@ public class MainActivity extends Activity {
             String s = "🔒 Bloqueio ativo\nRestam " + Notifs.duration(st.remainingMs, true)
                     + "\nTermina por volta de " + Notifs.endTime(st.remainingMs);
             if (!BlockVpnService.running) s += "\n⚠ Parado — reabra o app para reativar";
+            else if (BlockVpnService.paused) s += "\n🚗 Pausado enquanto o carro está conectado";
             tvStatus.setText(s);
             tvSites.setText("Sites bloqueados:\n• " + String.join("\n• ", st.domains));
             tvSites.setVisibility(View.VISIBLE);
@@ -204,6 +219,12 @@ public class MainActivity extends Activity {
             tvFormTitle.setText("Novo bloqueio");
             btnStart.setText("Iniciar bloqueio");
         }
+        String car = CarPrefs.name(this);
+        tvCar.setText(car == null
+                ? "Carro: detecção automática (som automotivo Bluetooth)"
+                : "Carro: " + car);
+        // Durante um bloqueio não dá para trocar o carro (evita usar outro aparelho para pausar).
+        btnCar.setEnabled(!st.active || CarPrefs.address(this) == null);
     }
 
     private void updateWarnings() {
@@ -230,6 +251,40 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException e) {
             startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         }
+    }
+
+    private void chooseCar() {
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQ_NOTIF);
+            toast("Permita o acesso a dispositivos próximos e toque de novo.");
+            return;
+        }
+        BluetoothManager bm = getSystemService(BluetoothManager.class);
+        BluetoothAdapter a = bm == null ? null : bm.getAdapter();
+        if (a == null) { toast("Bluetooth indisponível."); return; }
+        final List<BluetoothDevice> devs = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        try {
+            for (BluetoothDevice d : a.getBondedDevices()) {
+                devs.add(d);
+                String n = d.getName();
+                names.add(n == null || n.isEmpty() ? d.getAddress() : n);
+            }
+        } catch (SecurityException e) {
+            toast("Sem permissão de Bluetooth.");
+            return;
+        }
+        if (devs.isEmpty()) { toast("Nenhum aparelho Bluetooth pareado. Pareie o carro primeiro."); return; }
+        new AlertDialog.Builder(this)
+                .setTitle("Qual é o seu carro?")
+                .setItems(names.toArray(new String[0]), (dlg, which) -> {
+                    CarPrefs.set(this, devs.get(which).getAddress(), names.get(which));
+                    refresh();
+                    toast("Carro salvo. O bloqueio pausa enquanto ele estiver conectado.");
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
     }
 
     private void toast(String s) {
